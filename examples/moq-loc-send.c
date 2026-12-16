@@ -626,14 +626,14 @@ static void *imquic_demo_video_capture_thread(void *user_data) {
 			/* Convert the video frame to the right format */
 			if(sws == NULL) {
 				sws = sws_getContext(video_frame->width, video_frame->height, video_frame->format,
-					video_frame->width, video_frame->height, AV_PIX_FMT_YUVA420P, SWS_BICUBIC, NULL, NULL, NULL);
+					video_frame->width, video_frame->height, AV_PIX_FMT_YUV420P, SWS_BICUBIC, NULL, NULL, NULL);
 			}
 			AVFrame *scaled_frame = av_frame_alloc();
 			scaled_frame->width = video_frame->width;
 			scaled_frame->height = video_frame->height;
-			scaled_frame->format = AV_PIX_FMT_YUVA420P;
+			scaled_frame->format = AV_PIX_FMT_YUV420P;
 			ret = av_image_alloc(scaled_frame->data, scaled_frame->linesize,
-				scaled_frame->width, scaled_frame->height, AV_PIX_FMT_YUVA420P, 1);
+				scaled_frame->width, scaled_frame->height, AV_PIX_FMT_YUV420P, 1);
 			if(ret < 0) {
 				IMQUIC_LOG(IMQUIC_LOG_ERR, "Error allocating video frame: %d (%s)\n",
 					ret, av_err2str(ret));
