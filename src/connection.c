@@ -99,7 +99,7 @@ imquic_connection *imquic_connection_create(imquic_network_endpoint *socket, pic
 	conn->queued_events = g_async_queue_new();
 	imquic_refcount_init(&conn->ref, imquic_connection_free);
 	imquic_network_endpoint_add_connection(conn->socket, conn, TRUE);
-	conn->loop_source = imquic_loop_poll_connection(conn);
+	conn->loop_source = imquic_loop_poll_connection(conn->socket->loop, conn);
 	return conn;
 }
 
@@ -168,7 +168,7 @@ int imquic_connection_send_on_datagram(imquic_connection *conn, uint8_t *bytes, 
 		event->data = imquic_buffer_create(bytes, length);
 	}
 	g_async_queue_push(conn->queued_events, event);
-	imquic_loop_wakeup();
+	imquic_loop_wakeup(conn->socket->loop);
 	return 0;
 }
 
@@ -206,7 +206,7 @@ int imquic_connection_send_on_stream(imquic_connection *conn, uint64_t stream_id
 	imquic_mutex_unlock(&stream->mutex);
 	imquic_refcount_decrease(&stream->ref);
 	/* Done */
-	imquic_loop_wakeup();
+	imquic_loop_wakeup(conn->socket->loop);
 	return 0;
 }
 
@@ -270,7 +270,7 @@ void imquic_connection_reset_stream(imquic_connection *conn, uint64_t stream_id,
 		event->stream_id = stream_id;
 		event->error_code = error_code;
 		g_async_queue_push(conn->queued_events, event);
-		imquic_loop_wakeup();
+		imquic_loop_wakeup(conn->socket->loop);
 	}
 	imquic_refcount_decrease(&stream->ref);
 }
@@ -304,7 +304,7 @@ void imquic_connection_stop_sending_stream(imquic_connection *conn, uint64_t str
 		event->stream_id = stream_id;
 		event->error_code = error_code;
 		g_async_queue_push(conn->queued_events, event);
-		imquic_loop_wakeup();
+		imquic_loop_wakeup(conn->socket->loop);
 	}
 	imquic_refcount_decrease(&stream->ref);
 }
@@ -321,7 +321,7 @@ void imquic_connection_close(imquic_connection *conn, uint64_t error_code, const
 	if(reason != NULL)
 		event->reason = g_strdup(reason);
 	g_async_queue_push(conn->queued_events, event);
-	imquic_loop_wakeup();
+	imquic_loop_wakeup(conn->socket->loop);
 	int64_t started = g_get_monotonic_time();
 	while(!g_atomic_int_get(&conn->closed) && ((g_get_monotonic_time()-started) < 100000))
 		g_usleep(10000);

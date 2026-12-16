@@ -205,6 +205,7 @@ void imquic_network_endpoint_destroy(imquic_network_endpoint *ne) {
 			g_hash_table_iter_remove(&iter);
 		}
 		imquic_mutex_unlock(&ne->mutex);
+		imquic_loop_unref(ne->loop);
 		imquic_refcount_decrease(&ne->ref);
 	}
 }
@@ -477,6 +478,8 @@ imquic_network_endpoint *imquic_network_endpoint_create(imquic_configuration *co
 	ne->user_data = config->user_data;
 	imquic_mutex_init(&ne->mutex);
 	imquic_refcount_init(&ne->ref, imquic_network_endpoint_free);
+	/* Initialize a loop for the endpoint */
+	ne->loop = imquic_loop_create(config->loop_name);
 	/* Create the picoquic context */
 	if(imquic_quic_create_context(ne, config) < 0) {
 		imquic_network_endpoint_destroy(ne);

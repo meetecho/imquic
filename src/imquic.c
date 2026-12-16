@@ -48,12 +48,11 @@ int imquic_init(const char *secrets_log) {
 	imquic_quic_init(secrets_log);
 	/* Initialize the network stack */
 	imquic_network_init();
+	/* Initilize the loop management */
+	imquic_loop_init();
 	/* Register the protocols the library supports natively */
 	imquic_moq_init();
 	imquic_roq_init();
-	/* Start the library thread/loop */
-	if(imquic_loop_init() < 0)
-		return -1;
 	g_atomic_int_set(&initialized, IMQUIC_INITIALIZED);
 	return 0;
 }
@@ -68,6 +67,7 @@ void imquic_deinit(void) {
 	imquic_network_deinit();
 	imquic_moq_deinit();
 	imquic_roq_deinit();
+	imquic_loop_deinit();
 #ifdef IMQUIC_REFCOUNT_DEBUG
 	/* Any reference counters that are still up while we're leaving? (debug-mode only) */
 	imquic_mutex_lock(&imquic_counters_mutex);
@@ -207,6 +207,8 @@ const char *imquic_config_str(imquic_config type) {
 			return "IMQUIC_CONFIG_MOQ_GREASE";
 		case IMQUIC_CONFIG_USER_DATA:
 			return "IMQUIC_CONFIG_USER_DATA";
+		case IMQUIC_CONFIG_EVENT_LOOP:
+			return "IMQUIC_CONFIG_EVENT_LOOP";
 		case IMQUIC_CONFIG_DONE:
 			return "IMQUIC_CONFIG_DONE";
 		default:
@@ -292,6 +294,8 @@ imquic_server *imquic_create_server(const char *name, ...) {
 		} else if(property == IMQUIC_CONFIG_MOQ_GREASE) {
 			IMQUIC_LOG(IMQUIC_LOG_WARN, "%s is ignored when creating generic endpoints\n", imquic_config_str(property));
 			va_arg(args, gboolean);
+		} else if(property == IMQUIC_CONFIG_EVENT_LOOP) {
+			config.loop_name = va_arg(args, char *);
 		} else if(property == IMQUIC_CONFIG_USER_DATA) {
 			config.user_data = va_arg(args, void *);
 		} else {
@@ -378,6 +382,8 @@ imquic_client *imquic_create_client(const char *name, ...) {
 		} else if(property == IMQUIC_CONFIG_MOQ_GREASE) {
 			IMQUIC_LOG(IMQUIC_LOG_WARN, "%s is ignored when creating generic endpoints\n", imquic_config_str(property));
 			va_arg(args, gboolean);
+		} else if(property == IMQUIC_CONFIG_EVENT_LOOP) {
+			config.loop_name = va_arg(args, char *);
 		} else if(property == IMQUIC_CONFIG_USER_DATA) {
 			config.user_data = va_arg(args, void *);
 		} else {
@@ -420,7 +426,7 @@ void imquic_start_endpoint(imquic_endpoint *endpoint) {
 		} else {
 			IMQUIC_LOG(IMQUIC_LOG_INFO, "[%s] Connecting to remote endpoint\n", endpoint->name);
 		}
-		imquic_loop_poll_endpoint(endpoint);
+		imquic_loop_poll_endpoint(endpoint->loop, endpoint);
 		/* Start the QUIC stack */
 		imquic_network_endpoint_start(endpoint);
 	}
@@ -587,10 +593,11 @@ uint64_t *imquic_uint64_dup(uint64_t num) {
 	return imquic_dup_uint64(num);
 }
 
-imquic_timer *imquic_schedule_timer(uint ms, gboolean (* func)(void *user_data), void *user_data) {
+imquic_timer *imquic_schedule_timer(imquic_connection *conn, uint ms, gboolean (* func)(void *user_data), void *user_data) {
 	if(!imquic_is_inited())
 		return NULL;
-	return (imquic_timer *)imquic_loop_add_timer(ms, func, user_data);
+	imquic_loop *loop = (conn && conn->socket) ? conn->socket->loop : NULL;
+	return (imquic_timer *)imquic_loop_add_timer(loop, ms, func, user_data);
 }
 
 void imquic_cancel_timer(imquic_timer *timer) {

@@ -57,6 +57,8 @@ typedef struct imquic_network_endpoint {
 	char *name;
 	/*! \brief Whether this is a client or a server */
 	gboolean is_server;
+	/*! \brief Endpoint loop */
+	imquic_loop *loop;
 	/*! \brief Socket */
 	int fd;
 	/*! \brief Local and remote ports */

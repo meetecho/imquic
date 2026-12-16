@@ -334,6 +334,10 @@ typedef enum imquic_config {
 	IMQUIC_CONFIG_MOQ_VERSION,
 	/*! \brief Whether MoQ SETUP messages should include GREASE options (ignored before v17) */
 	IMQUIC_CONFIG_MOQ_GREASE,
+	/*! \brief The name of the loop (string) to use for this endpoint: this allows
+	 * multiple endpoints to share the same loop (and so thread), when passing the
+	 * same name; if not provided or NULL, the default internal loop is used instead */
+	IMQUIC_CONFIG_EVENT_LOOP,
 	/*! \brief Generic user data, if any (void pointer) */
 	IMQUIC_CONFIG_USER_DATA,
 	/*! \brief Must be the last property, followed by NULL */
@@ -616,17 +620,20 @@ uint64_t imquic_uint64_random(void);
 uint64_t *imquic_uint64_dup(uint64_t num);
 
 /*! \brief Helper to have the library fire an application function after tot milliseconds
- * @note This uses the internal library loop, which means the function will
- * be invoked by the same thread all other library callbacks are fired from.
+ * @note If a valid connection is provided, this uses associated loop, which
+ * means the function will be invoked by the same thread all other library
+ * callbacks for the same connection are fired from. If NULL is passed,
+ * the generic library loop (and associated thread) is used instead.
  * How the application returns from that function determines if the function
  * should be fired again after the same amount of time, so whether this
  * should be a one-off callback (<code>return FALSE;</code>) or if the
  * same should be repeated ((<code>return TRUE;</code>).
+ * @param conn The imquic_connection instance to create the timer for, if needed
  * @param ms How many milliseconds in the future to schedule the function
  * @param func The function to invoke
  * @param user_data Opaque data that should be passed back to the function when it fires
  * @returns A pointer to an imquic_timer instance, if auccessful, or NULL otherwise */
-imquic_timer *imquic_schedule_timer(uint ms, gboolean (* func)(void *user_data), void *user_data);
+imquic_timer *imquic_schedule_timer(imquic_connection *conn, uint ms, gboolean (* func)(void *user_data), void *user_data);
 /*! \brief Helper to cancel a previously scheduled timer
  * @note Its up to the application to free resources allocated for the \c user_data
  * if required..
