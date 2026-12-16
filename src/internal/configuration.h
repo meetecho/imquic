@@ -29,6 +29,8 @@ typedef struct imquic_configuration {
 	const char *name;
 	/*! \brief Whether this is a server or a client */
 	gboolean is_server;
+	/*! \brief Loop name, if any */
+	const char *loop_name;
 	/*! \brief Interface or IP address to bind to */
 	const char *ip;
 	/*! \brief Local port of the endpoint */

@@ -256,7 +256,7 @@ void imquic_quic_next_step(imquic_network_endpoint *endpoint) {
 		g_source_destroy((GSource *)endpoint->timer);
 	int64_t wait_ns = picoquic_get_next_wake_delay(endpoint->qc, picoquic_current_time(), G_USEC_PER_SEC);
 	IMQUIC_LOG(IMQUIC_LOG_DBG, "[%s] Next wake delay: %"SCNi64"ns\n", endpoint->name, wait_ns);
-	endpoint->timer = imquic_loop_add_timer((wait_ns / 1000), (GSourceFunc)imquic_network_send_packet, endpoint);
+	endpoint->timer = imquic_loop_add_timer(endpoint->loop, (wait_ns / 1000), (GSourceFunc)imquic_network_send_packet, endpoint);
 }
 
 /* picoquic callbacks */
